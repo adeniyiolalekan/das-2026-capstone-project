@@ -23,5 +23,9 @@ export function openDatabase(path = MEMORY) {
     db.exec('ALTER TABLE users ADD COLUMN password_hash TEXT');
   }
 
+  const bCols = db.prepare("PRAGMA table_info(bookings)").all();
+  if (!bCols.some((c) => c.name === "refund_cents")) {
+    db.exec("ALTER TABLE bookings ADD COLUMN refund_cents INTEGER");
+  }
   return db;
 }

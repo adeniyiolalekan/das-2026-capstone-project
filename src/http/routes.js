@@ -16,19 +16,11 @@ function searchCriteria(query) {
   };
 }
 
-export function registerApiRoutes(router, { authService, eventService, bookingService, tokenOptions }) {
+export function registerApiRoutes(router, { authService, eventService, bookingService, waitlistService, tokenOptions }) {
   router.get('/openapi.json', () => ({ status: 200, body: openApiDocument }));
 
-  router.post('/api/auth/signup', async ({ body }) => ({
-    status: 201,
-    body: await authService.signup(body),
-  }));
-
-  router.post('/api/auth/login', async ({ body }) => ({
-    status: 200,
-    body: await authService.login(body),
-  }));
-
+  router.post('/api/auth/signup', async ({ body }) => ({ status: 201, body: await authService.signup(body) }));
+  router.post('/api/auth/login', async ({ body }) => ({ status: 200, body: await authService.login(body) }));
   router.get('/api/auth/me', async ({ request }) => {
     const user = requireUser(request, tokenOptions);
     return { status: 200, body: { user: await authService.getProfile(user.id) } };
@@ -92,6 +84,21 @@ export function registerApiRoutes(router, { authService, eventService, bookingSe
   router.post('/api/bookings/:reference/cancel', async ({ request, params }) => {
     const user = requireUser(request, tokenOptions);
     return { status: 200, body: await bookingService.cancel(user.id, params.reference) };
+  });
+
+  router.post('/api/waitlist', async ({ request, body }) => {
+    const user = requireUser(request, tokenOptions);
+    return { status: 201, body: await waitlistService.join(user.id, body) };
+  });
+
+  router.get('/api/waitlist', async ({ request }) => {
+    const user = requireUser(request, tokenOptions);
+    return { status: 200, body: { entries: await waitlistService.listForUser(user.id) } };
+  });
+
+  router.post('/api/waitlist/:id/accept', async ({ request, params }) => {
+    const user = requireUser(request, tokenOptions);
+    return { status: 200, body: await waitlistService.acceptOffer(user.id, params.id) };
   });
 
   return router;

@@ -1,4 +1,4 @@
-import { getEvent, createBooking, pay } from '../api.js';
+import { getEvent, createBooking, pay, joinWaitlist } from '../api.js';
 import { getUser, renderNav } from '../session.js';
 import { el, formatPrice, formatDate } from '../ui.js';
 
@@ -94,6 +94,7 @@ async function loadEvent(clearCheckout = true) {
   try {
     const event = await getEvent(eventId);
     const preservedCheckout = !clearCheckout ? document.getElementById('checkoutSection') : null;
+    const statusArea = el('div');
 
     const tierNodes = event.tiers.map((tier) => {
       const isSoldOut = tier.seatsLeft <= 0;
@@ -101,25 +102,46 @@ async function loadEvent(clearCheckout = true) {
       const inputId = `qty-${tier.id}`;
       const qtyInput = el('input', { id: inputId, type: 'number', min: 1, max: maxQty || 1, value: 1, disabled: isSoldOut });
 
-      const bookBtn = el('button', {
-        type: 'button',
-        className: 'btn',
-        disabled: isSoldOut,
-        textContent: isSoldOut ? 'Sold out' : 'Book tickets',
-        onClick: async () => {
-          if (!getUser()) {
-            window.location.href = './login.html';
-            return;
-          }
-          try {
-            const booking = await createBooking({ tierId: tier.id, quantity: Number(qtyInput.value) });
-            await loadEvent(false);
-            renderCheckout(booking, tier.name);
-          } catch (err) {
-            alert(err.message);
-          }
-        },
-      });
+      const actionBtn = isSoldOut
+        ? el('button', {
+            type: 'button',
+            className: 'btn',
+            textContent: 'Join waitlist',
+            onClick: async () => {
+              if (!getUser()) {
+                window.location.href = './login.html';
+                return;
+              }
+              statusArea.replaceChildren();
+              try {
+                await joinWaitlist(tier.id);
+                statusArea.append(
+                  el('p', { className: 'alert-success', textContent: `Joined waitlist for ${tier.name}! Check My Tickets for offers.` }),
+                );
+              } catch (err) {
+                statusArea.append(el('p', { className: 'alert-error', textContent: err.message }));
+              }
+            },
+          })
+        : el('button', {
+            type: 'button',
+            className: 'btn',
+            textContent: 'Book tickets',
+            onClick: async () => {
+              if (!getUser()) {
+                window.location.href = './login.html';
+                return;
+              }
+              statusArea.replaceChildren();
+              try {
+                const booking = await createBooking({ tierId: tier.id, quantity: Number(qtyInput.value) });
+                await loadEvent(false);
+                renderCheckout(booking, tier.name);
+              } catch (err) {
+                statusArea.append(el('p', { className: 'alert-error', textContent: err.message }));
+              }
+            },
+          });
 
       return el('div', { className: 'tier-row' }, [
         el('div', {}, [
@@ -130,8 +152,8 @@ async function loadEvent(clearCheckout = true) {
             : el('p', { className: 'meta', textContent: `${tier.seatsLeft} seats left (max ${maxQty})` }),
         ]),
         el('div', { className: 'tier-controls' }, [
-          el('div', { className: 'field' }, [el('label', { htmlFor: inputId, textContent: 'Quantity' }), qtyInput]),
-          bookBtn,
+          !isSoldOut ? el('div', { className: 'field' }, [el('label', { htmlFor: inputId, textContent: 'Quantity' }), qtyInput]) : null,
+          actionBtn,
         ]),
       ]);
     });
@@ -139,17 +161,13 @@ async function loadEvent(clearCheckout = true) {
     container.replaceChildren(
       el('h1', { textContent: event.title }),
       el('p', { className: 'meta', textContent: `${event.venue}, ${event.city} • ${formatDate(event.startsAt)}` }),
+      statusArea,
       el('h2', { textContent: 'Ticket tiers' }),
       el('section', { className: 'tier-list', attributes: { 'aria-label': 'Ticket tiers' } }, tierNodes),
     );
     if (preservedCheckout) container.append(preservedCheckout);
   } catch (err) {
     container.replaceChildren(el('p', { className: 'alert-error', textContent: err.message }));
-  }
-}
-
-await loadEvent();
-essage }));
   }
 }
 

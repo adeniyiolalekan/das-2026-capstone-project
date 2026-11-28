@@ -5,6 +5,7 @@ export function createMemoryRepository() {
   const events = new Map();
   const tiers = new Map();
   const bookings = new Map();
+  const waitlist = new Map();
   const clone = (value) => (value ? structuredClone(value) : undefined);
 
   return {
@@ -20,41 +21,19 @@ export function createMemoryRepository() {
       return clone(user);
     },
     async findUserByEmail(email) {
-      for (const user of users.values()) {
-        if (user.email === email) return clone(user);
-      }
+      for (const user of users.values()) if (user.email === email) return clone(user);
       return undefined;
     },
-    async findUserById(id) {
-      return clone(users.get(id));
-    },
+    async findUserById(id) { return clone(users.get(id)); },
 
-    async insertEvent(event) {
-      events.set(event.id, clone(event));
-      return clone(event);
-    },
-    async findEvent(id) {
-      return clone(events.get(id));
-    },
-    async updateEvent(event) {
-      events.set(event.id, clone(event));
-      return clone(event);
-    },
-    async listEvents() {
-      return [...events.values()].map(clone);
-    },
+    async insertEvent(event) { events.set(event.id, clone(event)); return clone(event); },
+    async findEvent(id) { return clone(events.get(id)); },
+    async updateEvent(event) { events.set(event.id, clone(event)); return clone(event); },
+    async listEvents() { return [...events.values()].map(clone); },
 
-    async insertTier(tier) {
-      tiers.set(tier.id, clone(tier));
-      return clone(tier);
-    },
-    async findTier(id) {
-      return clone(tiers.get(id));
-    },
-    async updateTier(tier) {
-      tiers.set(tier.id, clone(tier));
-      return clone(tier);
-    },
+    async insertTier(tier) { tiers.set(tier.id, clone(tier)); return clone(tier); },
+    async findTier(id) { return clone(tiers.get(id)); },
+    async updateTier(tier) { tiers.set(tier.id, clone(tier)); return clone(tier); },
     async listTiersForEvent(eventId) {
       return [...tiers.values()].filter((t) => t.eventId === eventId).map(clone);
     },
@@ -72,20 +51,37 @@ export function createMemoryRepository() {
       return true;
     },
 
-    async insertBooking(booking) {
-      bookings.set(booking.reference, clone(booking));
-      return clone(booking);
-    },
-    async findBookingByReference(reference) {
-      return clone(bookings.get(reference));
-    },
+    async insertBooking(booking) { bookings.set(booking.reference, clone(booking)); return clone(booking); },
+    async findBookingByReference(reference) { return clone(bookings.get(reference)); },
     async listBookingsForUser(userId) {
       return [...bookings.values()].filter((b) => b.userId === userId).map(clone);
     },
-    async updateBooking(booking) {
-      bookings.set(booking.reference, clone(booking));
-      return clone(booking);
+    async listPendingBookings() {
+      return [...bookings.values()].filter((b) => b.status === 'pending').map(clone);
     },
+    async updateBooking(booking) { bookings.set(booking.reference, clone(booking)); return clone(booking); },
+    async transitionBookingStatus(reference, expectedStatus, patch) {
+      const current = bookings.get(reference);
+      if (!current || current.status !== expectedStatus) return undefined;
+      const updated = { ...current, ...patch };
+      bookings.set(reference, clone(updated));
+      return clone(updated);
+    },
+
+    async insertWaitlistEntry(entry) { waitlist.set(entry.id, clone(entry)); return clone(entry); },
+    async findWaitlistEntry(id) { return clone(waitlist.get(id)); },
+    async listWaitlistForTier(tierId) {
+      return [...waitlist.values()].filter((w) => w.tierId === tierId).map(clone);
+    },
+    async listWaitlistForUser(userId) {
+      return [...waitlist.values()].filter((w) => w.userId === userId).map(clone);
+    },
+    async listExpiredOffers(nowIso) {
+      return [...waitlist.values()]
+        .filter((w) => w.status === 'offered' && w.expiresAt <= nowIso)
+        .map(clone);
+    },
+    async updateWaitlistEntry(entry) { waitlist.set(entry.id, clone(entry)); return clone(entry); },
 
     close() {},
   };
