@@ -1,6 +1,3 @@
-// Event rules for the API: create, add tiers, publish, unpublish, search.
-// The repository is passed in, so tests (and Build 5) can give it a different one.
-
 import { DomainError } from '../domain/errors.js';
 import { searchEvents, summarizeEvent } from '../domain/eventSearch.js';
 import { newId } from '../domain/ids.js';
@@ -8,7 +5,7 @@ import { requireDate, requireText, requireWholeNumber } from '../domain/validati
 
 export function requireActor(actorId) {
   if (typeof actorId !== 'string' || actorId.trim() === '') {
-    throw new DomainError('UNAUTHENTICATED', 'Say who you are with the x-user-id header');
+    throw new DomainError('UNAUTHENTICATED', 'Authentication required');
   }
   return actorId.trim();
 }
@@ -68,7 +65,6 @@ export function createEventService({ repository }) {
         id: newId(),
         eventId,
         name: requireText(name, 'name'),
-        // Money is ALWAYS whole cents.
         priceCents: requireWholeNumber(priceCents, 'priceCents', 0),
         capacity: requireWholeNumber(capacity, 'capacity', 1),
         sold: 0,
@@ -91,13 +87,18 @@ export function createEventService({ repository }) {
       return withTiers(await repository.updateEvent({ ...event, status: 'draft' }));
     },
 
-    // Drafts are only visible to their organizer. To anyone else they do not exist.
     async getEvent(actorId, eventId) {
       const event = await getEvent(eventId);
       if (event.status !== 'published' && event.organizerId !== actorId) {
         throw new DomainError('NOT_FOUND', 'Event not found');
       }
       return withTiers(event);
+    },
+
+    async listOrganizerEvents(actorId) {
+      const organizerId = requireActor(actorId);
+      const mine = (await repository.listEvents()).filter((ev) => ev.organizerId === organizerId);
+      return Promise.all(mine.map(withTiers));
     },
 
     async searchPublishedEvents(criteria = {}, sortBy = 'date') {

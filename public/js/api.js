@@ -1,96 +1,61 @@
-import { mockEvents } from "./mockData.js";
+import { getToken } from './session.js';
 
-const eventsStore = structuredClone(mockEvents);
-const bookingsStore = new Map();
+async function request(path, { method = 'GET', body } = {}) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['content-type'] = 'application/json';
 
-export async function listEvents({ search = "", city = "", maxPriceCents = null, sort = "startsAt" } = {}) {
-  const q = search.trim().toLowerCase();
-
-  let results = eventsStore
-    .filter((ev) => ev.status === "published")
-    .map((ev) => {
-      const prices = ev.tiers.map((t) => t.priceCents);
-      const minPriceCents = prices.length ? Math.min(...prices) : 0;
-      const seatsLeft = ev.tiers.reduce((sum, t) => sum + t.seatsLeft, 0);
-      return { ...ev, minPriceCents, seatsLeft, tierCount: ev.tiers.length };
-    });
-
-  if (q) {
-    results = results.filter(
-      (ev) => ev.title.toLowerCase().includes(q) || ev.venue.toLowerCase().includes(q)
-    );
-  }
-
-  if (city) {
-    results = results.filter((ev) => ev.city.toLowerCase() === city.toLowerCase());
-  }
-
-  if (maxPriceCents != null && maxPriceCents !== "") {
-    results = results.filter((ev) => ev.minPriceCents <= Number(maxPriceCents));
-  }
-
-  results.sort((a, b) => {
-    if (sort === "price") return a.minPriceCents - b.minPriceCents;
-    if (sort === "title") return a.title.localeCompare(b.title);
-    return new Date(a.startsAt) - new Date(b.startsAt);
+  const res = await fetch(path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
-
-  return results;
-}
-
-export async function getEvent(id) {
-  const event = eventsStore.find((ev) => ev.id === id);
-  if (!event) throw new Error("Event not found");
-  return structuredClone(event);
-}
-
-export async function createBooking({ eventId, tierId, quantity }) {
-  const qty = Number(quantity);
-  if (!Number.isInteger(qty) || qty < 1 || qty > 10) {
-    throw new Error("Quantity must be between 1 and 10.");
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data?.error?.message || `Request failed (${res.status})`);
+    err.code = data?.error?.code;
+    err.status = res.status;
+    throw err;
   }
-
-  const event = eventsStore.find((ev) => ev.id === eventId);
-  if (!event) throw new Error("Event not found.");
-
-  const tier = event.tiers.find((t) => t.id === tierId);
-  if (!tier) throw new Error("Ticket tier not found.");
-  if (tier.seatsLeft < qty) throw new Error("Not enough seats left.");
-
-  tier.sold += qty;
-  tier.seatsLeft -= qty;
-
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-  const booking = {
-    id: `bkg-${Date.now()}`,
-    eventId: event.id,
-    eventTitle: event.title,
-    tierId: tier.id,
-    tierName: tier.name,
-    quantity: qty,
-    totalCents: tier.priceCents * qty,
-    status: "pending",
-    expiresAt
-  };
-
-  bookingsStore.set(booking.id, booking);
-  return structuredClone(booking);
+  return data;
 }
 
-export async function pay(bookingId, { cardNumber }) {
-  const booking = bookingsStore.get(bookingId);
-  if (!booking) throw new Error("Booking not found.");
+export const signup = (payload) => request('/api/auth/signup', { method: 'POST', body: payload });
+export const login = (payload) => request('/api/auth/login', { method: 'POST', body: payload });
+export const getMe = () => request('/api/auth/me');
 
-  if (new Date(booking.expiresAt).getTime() <= Date.now()) {
-    booking.status = "expired";
-    throw new Error("Your seat hold expired. Please book again.");
-  }
-
-  const cleaned = String(cardNumber || "").replace(/\s+/g, "");
-  if (cleaned.endsWith("0002") || cleaned.length < 12) {
-    throw new Error("Card declined. Please check your card number and try again.");
-  }
-
-  booking.status = "confirmed";
-  return structuredClone(booking);
+export async function listEvents({ search = '', city = '', maxPriceCents = null, sort = 'startsAt' } = {}) {
+  const params = new URLSearchParams();
+  if (search) params.set('q', search);
+  if (city) params.set('city', city);
+  if (maxPriceCents != null && maxPriceCents !== '') params.set('maxPriceCents', String(maxPriceCents));
+  params.set('sort', sort === 'startsAt' ? 'date' : sort);
+  const data = await request(`/api/events?${params.toString()}`);
+  return data.events;
 }
+
+export const getEvent = (id) => request(`/api/events/${encodeURIComponent(id)}`);
+export const listOrganizerEvents = () => request('/api/organizer/events').then((d) => d.events);
+export const createEvent = (payload) => request('/api/events', { method: 'POST', body: payload });
+export const addTier = (eventId, payload) =>
+  request(`/api/events/${encodeURIComponent(eventId)}/tiers`, { method: 'POST', body: payload });
+export const publishEvent = (eventId) =>
+  request(`/api/events/${encodeURIComponent(eventId)}/publish`, { method: 'POST', body: {} });
+export const unpublishEvent = (eventId) =>
+  request(`/api/events/${encodeURIComponent(eventId)}/unpublish`, { method: 'POST', body: {} });
+
+export const createBooking = ({ tierId, quantity }) =>
+  request('/api/bookings', { method: 'POST', body: { tierId, quantity } });
+export const listMyBookings = () => request('/api/bookings').then((d) => d.bookings);
+export const getBooking = (reference) => request(`/api/bookings/${encodeURIComponent(reference)}`);
+export const pay = (reference, { cardNumber }) => {
+  const cleaned = String(cardNumber || '').replace(/\s+/g, '');
+  const paymentToken = cleaned.endsWith('0002') || cleaned.length < 12 ? 'tok_declined' : 'tok_success';
+  return request(`/api/bookings/${encodeURIComponent(reference)}/pay`, {
+    method: 'POST',
+    body: { paymentToken },
+  });
+};
+export const cancelBooking = (reference) =>
+  request(`/api/bookings/${encodeURIComponent(reference)}/cancel`, { method: 'POST', body: {} });

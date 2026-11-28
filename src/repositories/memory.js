@@ -1,52 +1,64 @@
-// Build 4: a repository that keeps everything in memory.
-// It only reads and writes. Every rule lives in the services.
-// Build 5 adds src/repositories/sqlite.js with the same async methods. The
-// server uses SQLite; this one stays for fast tests and comparison.
-//
-// Records are copied in and out, so a caller can never change stored data by
-// editing an object it was handed. That is how a real database behaves too.
-
-const copy = (record) => (record === undefined ? undefined : structuredClone(record));
+import { DomainError } from '../domain/errors.js';
 
 export function createMemoryRepository() {
-  const events = new Map(); // eventId -> event
-  const tiers = new Map(); // tierId -> tier
-  const bookings = new Map(); // reference -> booking  (O(1) lookup by reference)
+  const users = new Map();
+  const events = new Map();
+  const tiers = new Map();
+  const bookings = new Map();
+  const clone = (value) => (value ? structuredClone(value) : undefined);
 
   return {
+    async insertUser(user) {
+      if (user.email) {
+        for (const existing of users.values()) {
+          if (existing.email === user.email) {
+            throw new DomainError('EMAIL_TAKEN', 'That email is already registered');
+          }
+        }
+      }
+      users.set(user.id, clone(user));
+      return clone(user);
+    },
+    async findUserByEmail(email) {
+      for (const user of users.values()) {
+        if (user.email === email) return clone(user);
+      }
+      return undefined;
+    },
+    async findUserById(id) {
+      return clone(users.get(id));
+    },
+
     async insertEvent(event) {
-      events.set(event.id, copy(event));
-      return copy(event);
+      events.set(event.id, clone(event));
+      return clone(event);
     },
     async findEvent(id) {
-      return copy(events.get(id));
+      return clone(events.get(id));
     },
     async updateEvent(event) {
-      events.set(event.id, copy(event));
-      return copy(event);
+      events.set(event.id, clone(event));
+      return clone(event);
     },
     async listEvents() {
-      return [...events.values()].map(copy);
+      return [...events.values()].map(clone);
     },
 
     async insertTier(tier) {
-      tiers.set(tier.id, copy(tier));
-      return copy(tier);
+      tiers.set(tier.id, clone(tier));
+      return clone(tier);
     },
     async findTier(id) {
-      return copy(tiers.get(id));
+      return clone(tiers.get(id));
     },
     async updateTier(tier) {
-      tiers.set(tier.id, copy(tier));
-      return copy(tier);
+      tiers.set(tier.id, clone(tier));
+      return clone(tier);
     },
     async listTiersForEvent(eventId) {
-      return [...tiers.values()].filter((tier) => tier.eventId === eventId).map(copy);
+      return [...tiers.values()].filter((t) => t.eventId === eventId).map(clone);
     },
 
-    // The same contract as sqlite.js: check and take the seats in one step.
-    // There is no `await` between the check and the change, and JavaScript
-    // runs one piece of code at a time, so no other request can get in between.
     async reserveSeats(tierId, quantity) {
       const tier = tiers.get(tierId);
       if (!tier || tier.sold + quantity > tier.capacity) return false;
@@ -61,15 +73,18 @@ export function createMemoryRepository() {
     },
 
     async insertBooking(booking) {
-      bookings.set(booking.reference, copy(booking));
-      return copy(booking);
+      bookings.set(booking.reference, clone(booking));
+      return clone(booking);
     },
     async findBookingByReference(reference) {
-      return copy(bookings.get(reference));
+      return clone(bookings.get(reference));
+    },
+    async listBookingsForUser(userId) {
+      return [...bookings.values()].filter((b) => b.userId === userId).map(clone);
     },
     async updateBooking(booking) {
-      bookings.set(booking.reference, copy(booking));
-      return copy(booking);
+      bookings.set(booking.reference, clone(booking));
+      return clone(booking);
     },
 
     close() {},

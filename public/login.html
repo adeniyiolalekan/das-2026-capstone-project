@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in or Sign up — Eventicket</title>
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <header id="siteHeader" class="site-header"><a class="brand" href="./index.html">Eventicket</a></header>
+  <main class="container" style="max-width:480px;">
+    <h1>Account</h1>
+    <div id="authFeedback"></div>
+    <form id="loginForm" class="card" style="margin-bottom:1.5rem;">
+      <h2>Log in</h2>
+      <div class="field"><label for="loginEmail">Email</label><input id="loginEmail" type="email" required></div>
+      <div class="field"><label for="loginPassword">Password</label><input id="loginPassword" type="password" required></div>
+      <button type="submit" class="btn">Log in</button>
+    </form>
+    <form id="signupForm" class="card">
+      <h2>Create an account</h2>
+      <div class="field"><label for="signupName">Name</label><input id="signupName" type="text"></div>
+      <div class="field"><label for="signupEmail">Email</label><input id="signupEmail" type="email" required></div>
+      <div class="field"><label for="signupPassword">Password (min 8 chars)</label><input id="signupPassword" type="password" minlength="8" required></div>
+      <div class="field">
+        <label for="signupRole">Role</label>
+        <select id="signupRole">
+          <option value="attendee">Attendee</option>
+          <option value="organizer">Organizer</option>
+        </select>
+      </div>
+      <button type="submit" class="btn">Sign up</button>
+    </form>
+  </main>
+  <script type="module" src="./js/pages/login.js"></script>
+</body>
+</html>

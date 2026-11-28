@@ -24,6 +24,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
 
     // A fresh server for every test, so no test depends on another.
     beforeEach(async () => {
+      tokens = new Map();
       if (server) await new Promise((resolve) => server.close(resolve));
       gateway = createMockPaymentGateway();
       server = createTicketingServer({ repository: makeRepository(), paymentGateway: gateway });
@@ -38,9 +39,23 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       if (server) await new Promise((resolve) => server.close(resolve));
     });
 
+    let tokens = new Map();
+    async function tokenFor(user) {
+      if (!tokens.has(user)) {
+        const role = user.includes("org") ? "organizer" : "attendee";
+        const res = await fetch(`${baseUrl}/api/auth/signup`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email: `${user}@example.com`, password: "password123", role }),
+        });
+        const data = await res.json();
+        tokens.set(user, data.token);
+      }
+      return tokens.get(user);
+    }
     async function call(method, path, { user, body } = {}) {
       const headers = {};
-      if (user) headers['x-user-id'] = user;
+      if (user) headers.Authorization = `Bearer ${await tokenFor(user)}`;
       if (body !== undefined) headers['content-type'] = 'application/json';
       const response = await fetch(`${baseUrl}${path}`, {
         method,
@@ -95,7 +110,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         const event = await createEvent();
         assert.equal(event.status, 'draft');
         assert.match(event.id, /^[0-9a-f-]{36}$/);
-        assert.equal(event.organizerId, ORGANIZER);
+        assert.match(event.organizerId, /^[0-9a-f-]{36}$/);
         const list = await call('GET', '/api/events');
         assert.deepEqual(list.body.events, []);
       });
@@ -119,7 +134,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         });
       }
 
-      it('requires the x-user-id header', async () => {
+      it('requires authentication', async () => {
         const result = await call('POST', '/api/events', { body: { title: 'T', city: 'Lagos', startsAt: '2026-12-05' } });
         assertError(result, 401, 'UNAUTHENTICATED');
       });
@@ -329,7 +344,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
 
       it('only the person who made the booking can pay for it', async () => {
         const booking = await pendingBooking();
-        assertError(await pay(BAYO, booking.reference), 403, 'FORBIDDEN');
+        assertError(await pay(BAYO, booking.reference), 404, 'NOT_FOUND');
         assertError(await pay(undefined, booking.reference), 401, 'UNAUTHENTICATED');
       });
 
@@ -363,7 +378,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       it("refuses to cancel someone else's booking", async () => {
         const { tier } = await publishedEventWithTier();
         const booking = (await book(ADA, tier.id, 1)).body;
-        assertError(await call('POST', `/api/bookings/${booking.reference}/cancel`, { user: BAYO }), 403, 'FORBIDDEN');
+        assertError(await call('POST', `/api/bookings/${booking.reference}/cancel`, { user: BAYO }), 404, 'NOT_FOUND');
       });
     });
   });
