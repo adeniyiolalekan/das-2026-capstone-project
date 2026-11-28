@@ -4,13 +4,21 @@ import { newId, referenceCode } from '../domain/ids.js';
 import { calculateRefund } from '../domain/refundPolicy.js';
 import { requireQuantity, requireText, soldOutError } from '../domain/validation.js';
 import { createSystemClock } from '../lib/clock.js';
+import { signTicketToken } from '../lib/ticketToken.js';
 import { requireActor } from './eventService.js';
 
 export const HOLD_TTL_MS = 10 * 60 * 1000;
 
+function attachQrToken(booking) {
+  if (booking.status === "paid" || booking.status === "checked_in") {
+    const iat = Math.floor(new Date(booking.paidAt || booking.createdAt).getTime() / 1000);
+    return { ...booking, qrToken: signTicketToken({ reference: booking.reference, iat }) };
+  }
+  return booking;
+}
 function toPublicBooking(booking) {
   const { id, userId, chargeId, ...visible } = booking;
-  return visible;
+  return attachQrToken(visible);
 }
 
 export function createBookingService({

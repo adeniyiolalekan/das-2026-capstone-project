@@ -10,7 +10,7 @@ function showError(msg) {
 }
 
 function redirectAfterAuth(user) {
-  window.location.href = user.role === 'organizer' ? './organizer.html' : './index.html';
+  window.location.href = user.role === 'staff' ? './checkin.html' : user.role === 'organizer' ? './organizer.html' : './index.html';
 }
 
 document.getElementById('loginForm').addEventListener('submit', async (e) => {

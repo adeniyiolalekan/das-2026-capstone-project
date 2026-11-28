@@ -59,3 +59,6 @@ export const pay = (reference, { cardNumber }) => {
 };
 export const cancelBooking = (reference) =>
   request(`/api/bookings/${encodeURIComponent(reference)}/cancel`, { method: 'POST', body: {} });
+
+export const checkInTicket = ({ token, eventId }) =>
+  request('/api/checkin', { method: 'POST', body: { token, eventId: eventId || undefined } });

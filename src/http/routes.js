@@ -16,11 +16,21 @@ function searchCriteria(query) {
   };
 }
 
-export function registerApiRoutes(router, { authService, eventService, bookingService, waitlistService, tokenOptions }) {
+function clientIp(request) {
+  return request.headers['x-forwarded-for']?.split(',')[0]?.trim() || request.socket?.remoteAddress || 'unknown';
+}
+
+export function registerApiRoutes(
+  router,
+  { authService, eventService, bookingService, waitlistService, checkinService, rateLimiter, tokenOptions },
+) {
   router.get('/openapi.json', () => ({ status: 200, body: openApiDocument }));
 
   router.post('/api/auth/signup', async ({ body }) => ({ status: 201, body: await authService.signup(body) }));
-  router.post('/api/auth/login', async ({ body }) => ({ status: 200, body: await authService.login(body) }));
+  router.post('/api/auth/login', async ({ request, body }) => {
+    rateLimiter?.check(`login:${clientIp(request)}`);
+    return { status: 200, body: await authService.login(body) };
+  });
   router.get('/api/auth/me', async ({ request }) => {
     const user = requireUser(request, tokenOptions);
     return { status: 200, body: { user: await authService.getProfile(user.id) } };
@@ -99,6 +109,12 @@ export function registerApiRoutes(router, { authService, eventService, bookingSe
   router.post('/api/waitlist/:id/accept', async ({ request, params }) => {
     const user = requireUser(request, tokenOptions);
     return { status: 200, body: await waitlistService.acceptOffer(user.id, params.id) };
+  });
+
+  router.post('/api/checkin', async ({ request, body }) => {
+    rateLimiter?.check(`checkin:${clientIp(request)}`);
+    requireRole(requireUser(request, tokenOptions), 'staff');
+    return { status: 200, body: await checkinService.checkIn(body) };
   });
 
   return router;

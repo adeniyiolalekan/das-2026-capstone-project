@@ -1,5 +1,6 @@
 import { acceptWaitlistOffer, cancelBooking, listMyBookings, listMyWaitlist } from '../api.js';
 import { getUser, renderNav } from '../session.js';
+import { renderQrDataUrl } from '../qr.js';
 import { el, formatPrice } from '../ui.js';
 
 renderNav(document.getElementById('siteHeader'));
@@ -76,6 +77,10 @@ async function loadTickets() {
                 el('p', { className: 'meta', textContent: `Ref: ${b.reference} • Status: ${b.status.toUpperCase()}` }),
                 el('p', { className: 'price', textContent: formatPrice(b.amountCents) }),
                 b.refundCents != null ? el('p', { className: 'meta', textContent: `Refunded: ${formatPrice(b.refundCents)}` }) : null,
+                b.qrToken ? el('div', { style: 'margin-top:0.5rem;' }, [
+                  el('img', { src: renderQrDataUrl(b.qrToken), alt: `QR code for ${b.reference}`, width: 120, height: 120 }),
+                  el('p', { className: 'meta', style: 'word-break:break-all; font-size:0.75rem;', textContent: `Ticket Code: ${b.qrToken}` })
+                ]) : null,
                 confirmBox,
               ]),
               canCancel

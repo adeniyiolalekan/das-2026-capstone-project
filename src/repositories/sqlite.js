@@ -17,7 +17,7 @@ const toTier = (row) => row && {
 const toBooking = (row) => row && withoutNulls({
   id: row.id, reference: row.reference, userId: row.user_id, eventId: row.event_id, tierId: row.tier_id,
   quantity: row.quantity, amountCents: row.amount_cents, refundCents: row.refund_cents, status: row.status,
-  chargeId: row.charge_id, createdAt: row.created_at, paidAt: row.paid_at, cancelledAt: row.cancelled_at,
+  chargeId: row.charge_id, createdAt: row.created_at, paidAt: row.paid_at, cancelledAt: row.cancelled_at, checkedInAt: row.checked_in_at,
 });
 const toWaitlist = (row) => row && withoutNulls({
   id: row.id, tierId: row.tier_id, userId: row.user_id, quantity: row.quantity, status: row.status,
@@ -45,7 +45,7 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     listBookingsForUser: db.prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY rowid DESC'),
     listPendingBookings: db.prepare("SELECT * FROM bookings WHERE status = 'pending' ORDER BY rowid"),
     updateBooking: db.prepare('UPDATE bookings SET status = ?, refund_cents = ?, charge_id = ?, paid_at = ?, cancelled_at = ? WHERE reference = ?'),
-    casBookingStatus: db.prepare('UPDATE bookings SET status = ?, refund_cents = ?, cancelled_at = ? WHERE reference = ? AND status = ?'),
+    casBookingStatus: db.prepare('UPDATE bookings SET status = ?, refund_cents = ?, cancelled_at = ?, checked_in_at = COALESCE(?, checked_in_at) WHERE reference = ? AND status = ?'),
     insertWaitlist: db.prepare('INSERT INTO waitlist_entries (id, tier_id, user_id, quantity, status, created_at, offered_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     findWaitlist: db.prepare('SELECT * FROM waitlist_entries WHERE id = ?'),
     listWaitlistForTier: db.prepare('SELECT * FROM waitlist_entries WHERE tier_id = ? ORDER BY rowid'),
@@ -103,7 +103,7 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
       return findBooking(booking.reference);
     },
     async transitionBookingStatus(reference, expectedStatus, patch) {
-      const res = sql.casBookingStatus.run(patch.status, patch.refundCents ?? null, patch.cancelledAt ?? null, reference, expectedStatus);
+      const res = sql.casBookingStatus.run(patch.status, patch.refundCents ?? null, patch.cancelledAt ?? null, patch.checkedInAt ?? null, reference, expectedStatus);
       return res.changes === 1 ? findBooking(reference) : undefined;
     },
     async insertWaitlistEntry(entry) {

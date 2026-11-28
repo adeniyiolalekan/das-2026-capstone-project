@@ -4,9 +4,11 @@ import { Router } from './http/router.js';
 import { registerApiRoutes } from './http/routes.js';
 import { createSystemClock } from './lib/clock.js';
 import { createMockPaymentGateway } from './lib/mockPaymentGateway.js';
+import { createRateLimiter } from './lib/rateLimit.js';
 import { createSqliteRepository } from './repositories/sqlite.js';
 import { createAuthService } from './services/authService.js';
 import { createBookingService, HOLD_TTL_MS } from './services/bookingService.js';
+import { createCheckinService } from './services/checkinService.js';
 import { createEventService } from './services/eventService.js';
 import { createSeatService } from './services/seatService.js';
 import { createWaitlistService } from './services/waitlistService.js';
@@ -20,19 +22,25 @@ export function createTicketingServer({
   holdTtlMs = HOLD_TTL_MS,
   offerTtlMs = 15 * 60 * 1000,
   tokenOptions = {},
+  ticketOptions = {},
+  rateLimitOptions = { maxAttempts: 30, windowMs: 60_000 },
 } = {}) {
   const authService = createAuthService({ repository, tokenOptions });
   const eventService = createEventService({ repository });
   const seatService = createSeatService({ repository, clock, offerTtlMs });
   const bookingService = createBookingService({ repository, paymentGateway, seatService, clock, holdTtlMs });
   const waitlistService = createWaitlistService({ repository, seatService, clock });
+  const checkinService = createCheckinService({ repository, clock, ticketOptions });
   const maintenanceJob = createMaintenanceJob({ repository, seatService, clock, holdTtlMs });
+  const rateLimiter = createRateLimiter(rateLimitOptions);
 
   const router = registerApiRoutes(new Router(), {
     authService,
     eventService,
     bookingService,
     waitlistService,
+    checkinService,
+    rateLimiter,
     tokenOptions,
   });
   const server = createAppServer({ router });

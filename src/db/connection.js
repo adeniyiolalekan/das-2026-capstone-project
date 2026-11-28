@@ -27,5 +27,8 @@ export function openDatabase(path = MEMORY) {
   if (!bCols.some((c) => c.name === "refund_cents")) {
     db.exec("ALTER TABLE bookings ADD COLUMN refund_cents INTEGER");
   }
+  if (!bCols.some((c) => c.name === "checked_in_at")) {
+    db.exec("ALTER TABLE bookings ADD COLUMN checked_in_at TEXT");
+  }
   return db;
 }
