@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createAppServer } from './http/app.js';
 import { Router } from './http/router.js';
@@ -63,6 +64,7 @@ export function startServer(port = PORT, databasePath = DATABASE_PATH) {
   server.listen(port, () => {
     console.log(`Event ticketing server listening on port ${port}`);
     console.log(`Data is stored in ${databasePath}`);
+    if (!AUTH_SECRET) console.log('AUTH_SECRET is not set: logins end when the server restarts.');
   });
 
   const shutDown = () => server.close(() => process.exit(0));

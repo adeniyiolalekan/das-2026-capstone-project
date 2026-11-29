@@ -97,6 +97,25 @@ export function createBookingService({
       }
     },
 
+    // The caller's own bookings, newest first, each with enough about the event
+    // and tier to show a ticket without another request.
+    async listMine(actorId) {
+      const bookings = await repository.listBookingsForUser(requireActor(actorId));
+      return Promise.all(
+        bookings.map(async (booking) => {
+          const [event, tier] = await Promise.all([
+            repository.findEvent(booking.eventId),
+            repository.findTier(booking.tierId),
+          ]);
+          return {
+            ...toPublicBooking(booking),
+            event: event && { title: event.title, city: event.city, venue: event.venue, startsAt: event.startsAt },
+            tierName: tier?.name,
+          };
+        }),
+      );
+    },
+
     async getBooking(actorId, reference) {
       const booking = await getOwnBooking(requireActor(actorId), reference);
       const event = await repository.findEvent(booking.eventId);
