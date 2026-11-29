@@ -32,7 +32,10 @@ export function renderNav(headerEl) {
     el('a', { href: './index.html', textContent: 'Browse' }),
     user ? el('a', { href: './tickets.html', textContent: 'My Tickets' }) : null,
     user && (user.role === 'organizer' || user.role === 'staff')
-      ? el('a', { href: './organizer.html', textContent: 'Organizer' }), user.role === 'staff' ? el('a', { href: './checkin.html', textContent: 'Check-in' }) : null
+      ? el('a', { href: './organizer.html', textContent: 'Organizer' })
+      : null,
+    user && user.role === 'staff'
+      ? el('a', { href: './checkin.html', textContent: 'Check-in' })
       : null,
     user
       ? el('span', { className: 'meta', textContent: `${user.email} (${user.role})` })
