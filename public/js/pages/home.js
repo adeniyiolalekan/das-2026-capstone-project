@@ -1,66 +1,69 @@
-import * as api from '../api.js';
-import { el, clear, formatMoney, formatDate } from '../ui.js';
+import { listEvents } from '../api.js';
+import { renderNav } from '../session.js';
+import { el, formatPrice, formatDate } from '../ui.js';
 
-const form = document.querySelector('#filters');
-const list = document.querySelector('#events');
-const status = document.querySelector('#status');
-const citySelect = document.querySelector('#city');
+renderNav(document.querySelector('.site-header'));
 
-function readFilters() {
-  const data = new FormData(form);
-  const maxNaira = data.get('maxPrice');
-  return {
-    q: data.get('q'),
-    city: data.get('city'),
-    sort: data.get('sort'),
-    // The screen takes naira; the API takes whole cents. Convert once, here.
-    maxPriceCents: maxNaira === '' ? undefined : Math.round(Number(maxNaira) * 100),
-  };
-}
+const searchInput = document.getElementById('search');
+const citySelect = document.getElementById('city');
+const maxPriceInput = document.getElementById('maxPrice');
+const sortSelect = document.getElementById('sort');
+const eventsContainer = document.getElementById('events');
+const statusText = document.getElementById('resultsStatus');
 
-function card(event) {
-  const prices = event.tiers.map((t) => t.priceCents);
-  const left = event.tiers.reduce((sum, t) => sum + t.seatsLeft, 0);
-  return el('li', { class: 'card' }, [
-    el('h2', {}, [el('a', { href: `/event?id=${encodeURIComponent(event.id)}`, text: event.title })]),
-    el('p', { class: 'meta', text: `${event.city} · ${event.venue}` }),
-    el('p', { class: 'meta', text: formatDate(event.startsAt) }),
-    el('p', { class: 'price', text: `From ${formatMoney(Math.min(...prices))}` }),
-    left === 0
-      ? el('p', { class: 'badge badge-soldout', text: 'Sold out' })
-      : el('p', { class: 'meta', text: `${left} seats left` }),
-  ]);
-}
-
-async function load() {
-  status.textContent = 'Loading events…';
-  clear(list);
-  try {
-    const { events } = await api.listEvents(readFilters());
-    if (events.length === 0) {
-      status.textContent = 'No events match. Try changing the filters.';
-      return;
-    }
-    status.textContent = `${events.length} event(s) found`;
-    list.append(...events.map(card));
-  } catch (error) {
-    status.textContent = `Could not load events: ${error.message}`;
+async function populateCities() {
+  const all = await listEvents();
+  const cities = [...new Set(all.map((ev) => ev.city))].sort();
+  for (const city of cities) {
+    citySelect.append(el('option', { value: city, textContent: city }));
   }
 }
 
-async function fillCities() {
-  const { events } = await api.listEvents();
-  const cities = [...new Set(events.map((e) => e.city))].sort();
-  citySelect.append(...cities.map((city) => el('option', { value: city, text: city })));
+async function renderEvents() {
+  statusText.textContent = 'Loading events...';
+  try {
+    const maxNaira = maxPriceInput.value.trim();
+    const maxPriceCents = maxNaira !== '' ? Number(maxNaira) * 100 : null;
+    const events = await listEvents({
+      search: searchInput.value,
+      city: citySelect.value,
+      maxPriceCents,
+      sort: sortSelect.value,
+    });
+
+    eventsContainer.replaceChildren();
+    statusText.textContent = `${events.length} event${events.length === 1 ? '' : 's'} found`;
+
+    if (events.length === 0) {
+      eventsContainer.append(el('p', { textContent: 'No events match your filters.' }));
+      return;
+    }
+
+    for (const ev of events) {
+      eventsContainer.append(
+        el('article', { className: 'card' }, [
+          el('div', {}, [
+            el('h2', { textContent: ev.title }),
+            el('p', { className: 'meta', textContent: `${ev.venue}, ${ev.city}` }),
+            el('p', { className: 'meta', textContent: formatDate(ev.startsAt) }),
+          ]),
+          el('div', {}, [
+            el('p', { className: 'price', textContent: `From ${formatPrice(ev.minPriceCents)}` }),
+            el('p', { className: 'meta', textContent: `${ev.seatsLeft} seats left` }),
+          ]),
+          el('a', { className: 'btn', href: `./event.html?id=${encodeURIComponent(ev.id)}`, textContent: 'View tickets' }),
+        ]),
+      );
+    }
+  } catch (err) {
+    statusText.textContent = '';
+    eventsContainer.replaceChildren(el('p', { className: 'alert-error', textContent: err.message }));
+  }
 }
 
-form.addEventListener('submit', (event) => {
-  event.preventDefault();
-  load();
-});
-for (const id of ['city', 'sort']) {
-  document.querySelector(`#${id}`).addEventListener('change', load);
+for (const control of [searchInput, citySelect, maxPriceInput, sortSelect]) {
+  control.addEventListener('input', renderEvents);
 }
 
-await fillCities();
-load();
+await populateCities();
+await renderEvents();

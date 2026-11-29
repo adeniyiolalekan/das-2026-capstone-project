@@ -1,17 +1,11 @@
-// Event rules for the API: create, add tiers, publish, unpublish, search.
-// The repository is passed in, so tests (and Build 5) can give it a different one.
-
 import { DomainError } from '../domain/errors.js';
 import { searchEvents, summarizeEvent } from '../domain/eventSearch.js';
 import { newId } from '../domain/ids.js';
 import { requireDate, requireText, requireWholeNumber } from '../domain/validation.js';
 
-export const DEFAULT_PAGE_SIZE = 20;
-export const MAX_PAGE_SIZE = 100;
-
 export function requireActor(actorId) {
   if (typeof actorId !== 'string' || actorId.trim() === '') {
-    throw new DomainError('UNAUTHENTICATED', 'Log in first');
+    throw new DomainError('UNAUTHENTICATED', 'Authentication required');
   }
   return actorId.trim();
 }
@@ -71,7 +65,6 @@ export function createEventService({ repository }) {
         id: newId(),
         eventId,
         name: requireText(name, 'name'),
-        // Money is ALWAYS whole cents.
         priceCents: requireWholeNumber(priceCents, 'priceCents', 0),
         capacity: requireWholeNumber(capacity, 'capacity', 1),
         sold: 0,
@@ -94,7 +87,6 @@ export function createEventService({ repository }) {
       return withTiers(await repository.updateEvent({ ...event, status: 'draft' }));
     },
 
-    // Drafts are only visible to their organizer. To anyone else they do not exist.
     async getEvent(actorId, eventId) {
       const event = await getEvent(eventId);
       if (event.status !== 'published' && event.organizerId !== actorId) {
@@ -103,10 +95,10 @@ export function createEventService({ repository }) {
       return withTiers(event);
     },
 
-    // The organizer's own events, drafts included, for their dashboard.
-    async listOwnEvents(actorId) {
-      const events = await repository.listEventsByOrganizer(requireActor(actorId));
-      return Promise.all(events.map(withTiers));
+    async listOrganizerEvents(actorId) {
+      const organizerId = requireActor(actorId);
+      const mine = (await repository.listEvents()).filter((ev) => ev.organizerId === organizerId);
+      return Promise.all(mine.map(withTiers));
     },
 
     async searchPublishedEvents(criteria = {}, sortBy = 'date') {
@@ -115,16 +107,6 @@ export function createEventService({ repository }) {
         published.map(async (event) => summarizeEvent(event, await repository.listTiersForEvent(event.id))),
       );
       return searchEvents(summaries, criteria, sortBy);
-    },
-
-    // One page of the search. The caller says how many (limit) and where to start
-    // (offset). total is the number of matches before paging, so a screen can say
-    // "Showing 20 of 1,342" and know when to stop asking for more.
-    async searchPublishedEventsPage(criteria = {}, sortBy = 'date', { limit, offset } = {}) {
-      const pageSize = limit === undefined ? DEFAULT_PAGE_SIZE : Math.min(requireWholeNumber(limit, 'limit', 1), MAX_PAGE_SIZE);
-      const start = offset === undefined ? 0 : requireWholeNumber(offset, 'offset', 0);
-      const all = await this.searchPublishedEvents(criteria, sortBy);
-      return { events: all.slice(start, start + pageSize), total: all.length, limit: pageSize, offset: start };
     },
   };
 }

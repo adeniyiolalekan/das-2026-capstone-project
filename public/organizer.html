@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Organizer Dashboard — Eventicket</title>
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <header id="siteHeader" class="site-header"><a class="brand" href="./index.html">Eventicket</a></header>
+  <main class="container">
+    <h1>Organizer Dashboard</h1>
+    <div id="orgFeedback"></div>
+    <form id="createEventForm" class="filters" style="margin-bottom:1.5rem;">
+      <div class="field"><label for="evTitle">Event title</label><input id="evTitle" required></div>
+      <div class="field"><label for="evCity">City</label><input id="evCity" required></div>
+      <div class="field"><label for="evVenue">Venue</label><input id="evVenue"></div>
+      <div class="field"><label for="evDate">Date & time</label><input id="evDate" type="datetime-local" required></div>
+      <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn">Create draft</button></div>
+    </form>
+    <div id="orgEvents"><p class="meta">Loading your events...</p></div>
+  </main>
+  <script type="module" src="./js/pages/organizer.js"></script>
+</body>
+</html>

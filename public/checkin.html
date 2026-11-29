@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staff Door Check-in — Eventicket</title>
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <header id="siteHeader" class="site-header"><a class="brand" href="./index.html">Eventicket</a></header>
+  <main class="container" style="max-width:560px;">
+    <h1>Door Check-in</h1>
+    <form id="checkinForm" class="card">
+      <div class="field">
+        <label for="eventFilter">Event (optional — enforces event match)</label>
+        <select id="eventFilter"><option value="">Any published event</option></select>
+      </div>
+      <div class="field">
+        <label for="ticketToken">Paste or scan ticket QR code</label>
+        <input id="ticketToken" type="text" placeholder="Paste signed ticket code..." required>
+      </div>
+      <button type="submit" class="btn">Verify & Admit</button>
+    </form>
+    <div id="checkinResult" style="margin-top:1rem;"></div>
+  </main>
+  <script type="module" src="./js/pages/checkin.js"></script>
+</body>
+</html>
