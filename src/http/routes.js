@@ -43,16 +43,7 @@ export function registerApiRoutes(
 
   router.get('/api/events', async ({ query }) => ({
     status: 200,
-    body: await eventService.searchPublishedEventsPage(searchCriteria(query), query.sort || 'date', {
-      limit: toNumber(query.limit),
-      offset: toNumber(query.offset),
-    }),
-  }));
-
-  // The organizer's own events, drafts included.
-  router.get('/api/my/events', async ({ request }) => ({
-    status: 200,
-    body: { events: await eventService.listOwnEvents(requireRole(request, 'organizer').id) },
+    body: { events: await eventService.searchPublishedEvents(searchCriteria(query), query.sort || 'date') },
   }));
 
   router.get('/api/organizer/events', async ({ request }) => {
